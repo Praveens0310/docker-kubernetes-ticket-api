@@ -13,8 +13,8 @@ Kubernetes were must-haves for the PB Pay DevOps Intern role.
                     ┌──────────────────────────────┐
                     │  GitHub Actions (ci.yml)     │
                     │  npm test → docker build →   │
-                    │  /health check → kubectl     │
-                    │  apply --dry-run=client      │
+                    │  /health check → kubeconform │
+                    │  manifest validation         │
                     └──────────────┬───────────────┘
                                    │ push
                     ┌──────────────▼───────────────┐
@@ -57,7 +57,7 @@ Kubernetes were must-haves for the PB Pay DevOps Intern role.
 | `k8s/service-nodeport.yaml` | NodePort `:30080` for local clusters without a LoadBalancer. |
 | `k8s/hpa.yaml` | 2–5 replicas at 70% average CPU utilisation. |
 | `k8s/ingress.yaml` | Optional Ingress (`ticket-api.local`, class `nginx`) — needs an Ingress controller installed; not required. |
-| `.github/workflows/ci.yml` | GitHub Actions: `npm ci` + `npm test` → `docker build` → run container and curl `/health` → `kubectl apply --dry-run=client -f k8s/`. No Jenkins. |
+| `.github/workflows/ci.yml` | GitHub Actions: `npm ci` + `npm test` → `docker build` → run container and curl `/health` → kubeconform validation of `k8s/`. No Jenkins. |
 | `scripts/deploy.sh` | Builds the image, loads it into a kind cluster if detected, applies manifests, waits for the rollout, prints how to reach the API. |
 
 ## Run locally
@@ -110,23 +110,25 @@ docker push <registry>/ticket-api:1.0
 | Deploy script syntax | `bash -n scripts/deploy.sh` | OK |
 | kubectl available | `kubectl version --client` | `v1.31.0` |
 | App already ships `/health` | Read-only inspection of `src/app.js` in `nodejs-ticket-api` | `GET /health` returns `{"status":"ok","service":"nodejs-ticket-api","version":"1.0.0"}` — no app change needed for probes/healthcheck |
+| `npm test` (23 tests) | `npm test` (Node 20, node:test) | **23/23 passing locally, 536 ms, 0 fail** — `data/tickets.json` unchanged by the run |
+| Repo pushed | `gh repo create Praveens0310/docker-kubernetes-ticket-api --public` + push, commit `0c07d96` | Live at https://github.com/Praveens0310/docker-kubernetes-ticket-api — 24 files on `main` (Dockerfile, Compose, 8 K8s manifests, deploy script, README, app code) |
 
-### NOT yet verified (blocked, see below)
+### NOT yet verified
 
-- `docker build` of the image, container run + `/health` curl, `docker compose up`
-- `npm test` (23 tests) in CI or locally
-- `kubectl apply` against a live cluster (no Docker daemon, no kind/minikube in this sandbox — the manifests were validated offline only, with kubeconform)
-- A green GitHub Actions run (needs the repo pushed first)
-- Any deployment on Azure/AKS
+- `docker build` of the image, container run + `/health` curl, `docker compose up` — **cannot run in this sandbox**: the Docker daemon starts, but every container process fails with `runc create failed: unable to join session keyring: operation not permitted` (kernel-level restriction, even with `--privileged`). The image build and container run are covered by the CI workflow instead, once it is live (see below).
+- `kubectl apply` against a live cluster (no kind/minikube in this sandbox — the manifests were validated offline only, with kubeconform).
+- A green GitHub Actions run — **blocked**: the CI workflow file (`.github/workflows/ci.yml`) is not on GitHub yet. The `gh` token lacks the `workflow` scope, and GitHub refuses OAuth App tokens without it from creating workflow files. Fix: run `gh auth refresh -s workflow` (interactive browser OAuth), then `git add .github/workflows/ci.yml && git commit -m "Add CI workflow" && git push`. Until that run goes green, CI is unverified — do not claim a green CI run.
+- Any deployment on Azure/AKS.
 
-**Why:** while preparing this repo, cloning the source `nodejs-ticket-api`
-repository tripped an execution-risk check, and the build was paused before
-running, building, testing or copying the app code. The files above were
-authored from read-only inspection of the source only. Once processing the
-app code is confirmed safe, the remaining steps are: copy the app code in,
-run `npm test`, `docker build`, `docker compose up`, push, and watch the
-first Actions run go green — then this section gets updated with the real
-outcomes.
+**History:** while preparing this repo, cloning the source `nodejs-ticket-api`
+repository tripped an execution-risk check and the build paused before
+running, building, testing or copying the app code. Praveen then explicitly
+approved processing his own code ("clone it, build it, push it"), the app
+code was copied in with attribution, `npm test` passed 23/23, the Dockerfile
+was fixed (added `RUN chown -R node:node /app` before `USER node`, otherwise
+POST /tickets fails with EACCES), the CI step was switched from
+`kubectl apply --dry-run=client` to kubeconform (the dry-run fails without a
+live API server), and the repo was pushed.
 
 ## Honest limits
 
