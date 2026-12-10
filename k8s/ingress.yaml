@@ -1,0 +1,25 @@
+# Optional: only works if an Ingress controller (e.g. ingress-nginx) is
+# installed in the cluster. Add `127.0.0.1 ticket-api.local` to /etc/hosts
+# for local use. Not required for the Deployment/Service to work.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ticket-api
+  namespace: ticket-api
+  labels:
+    app: ticket-api
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: ticket-api.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ticket-api
+                port:
+                  number: 80

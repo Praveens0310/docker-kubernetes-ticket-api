@@ -1,0 +1,19 @@
+# NodePort exposure for local clusters (kind/minikube) that have no
+# LoadBalancer. Reach the API at http://<node-ip>:30080/health
+apiVersion: v1
+kind: Service
+metadata:
+  name: ticket-api-nodeport
+  namespace: ticket-api
+  labels:
+    app: ticket-api
+spec:
+  type: NodePort
+  selector:
+    app: ticket-api
+  ports:
+    - port: 80
+      targetPort: http
+      nodePort: 30080
+      protocol: TCP
+      name: http

@@ -1,0 +1,24 @@
+# Local development stack for the Ticket API.
+# The app keeps its JSON-file store (data/tickets.json) — no database is used,
+# which matches the app's design. The ./data directory is bind-mounted so
+# tickets created while testing survive container restarts. (A Postgres swap
+# would need a code change in src/store.js and is deliberately NOT faked here.)
+services:
+  api:
+    build: .
+    image: ticket-api:local
+    container_name: ticket-api
+    environment:
+      - PORT=3000
+      - NODE_ENV=development
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+    restart: unless-stopped

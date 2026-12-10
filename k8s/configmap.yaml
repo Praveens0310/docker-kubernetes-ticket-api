@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ticket-api-config
+  namespace: ticket-api
+  labels:
+    app: ticket-api
+data:
+  PORT: "3000"
+  NODE_ENV: "production"
